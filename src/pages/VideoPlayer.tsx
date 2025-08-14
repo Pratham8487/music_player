@@ -6,7 +6,6 @@ import { getTrendingVideos, searchVideos } from "../api/YouTubeApi";
 import { Container, Alert } from "@mui/material";
 import Skeleton from "react-loading-skeleton";
 import { useSearch } from "../context/SearchContext";
-import { useGlobalPlayer } from "../context/PlayerContext";
 
 interface VideoData {
   id: string;
@@ -23,93 +22,82 @@ const VideoPlayer = () => {
   const { id } = useParams();
   const location = useLocation();
   const stateVideo = location.state?.video;
-  const [selectedVideo, setSelectedVideo] = useState<VideoData>(stateVideo);
-  
-  const { playVideo } = useGlobalPlayer();
+  const [selectedVideo, setSelectedVideo] = useState<VideoData | null>(
+    stateVideo
+  );
 
-  const trendingMusic = useQuery({
-    queryKey: ["trendingMusic"],
+  const trendingVideos = useQuery({
+    queryKey: ["trendingVideos"],
     queryFn: () => getTrendingVideos(),
     enabled: !query,
     staleTime: 60 * 1000,
   });
 
   const searchQuery = useQuery({
-    queryKey: ["searchMusic", query],
+    queryKey: ["searchVideos", query],
     queryFn: () => searchVideos(query),
     enabled: !!query,
     staleTime: 60 * 1000,
   });
 
-  const trendingList = query ? searchQuery.data : trendingMusic.data;
-  const pendingTrendingList = query
+  const videoList = query ? searchQuery.data : trendingVideos.data;
+  const pendingVideoList = query
     ? searchQuery.isLoading
-    : trendingMusic.isLoading;
+    : trendingVideos.isLoading;
 
   const [currentVideoIndex, setCurrentVideoIndex] = useState(() => {
-    if (trendingList && id) {
-      return trendingList.findIndex((video) => video.id === id);
+    if (videoList && id) {
+      return videoList.findIndex((video) => video.id === id);
     }
     return 0;
   });
 
-  
   useEffect(() => {
-    if (selectedVideo && trendingList) {
-      const currentIndex = trendingList.findIndex((video) => video.id === selectedVideo.id);
-      playVideo(selectedVideo, trendingList, currentIndex);
-    }
-  }, [selectedVideo, trendingList, playVideo]);
-
-  
-  useEffect(() => {
-    if (id && trendingList) {
-      const videoFromList = trendingList.find((video) => video.id === id);
+    if (id && videoList) {
+      const videoFromList = videoList.find((video) => video.id === id);
       if (videoFromList) {
-        setSelectedVideo(videoFromList);
-        setCurrentVideoIndex(trendingList.findIndex((video) => video.id === id));
+        setSelectedVideo(videoFromList as VideoData);
+        setCurrentVideoIndex(videoList.findIndex((video) => video.id === id));
       }
     }
-  }, [id, trendingList]);
+  }, [id, videoList]);
 
   const handleNextVideo = useCallback(() => {
-    if (trendingList && currentVideoIndex < trendingList.length - 1) {
-      const nextVideo = trendingList[currentVideoIndex + 1];
+    if (videoList && currentVideoIndex < videoList.length - 1) {
+      const nextVideo = videoList[currentVideoIndex + 1];
       if (nextVideo?.id) {
         setSelectedVideo(nextVideo as VideoData);
         setCurrentVideoIndex((prev) => prev + 1);
       }
     }
-  }, [currentVideoIndex, trendingList]);
+  }, [currentVideoIndex, videoList]);
 
   const handlePreviousVideo = useCallback(() => {
-    if (trendingList && currentVideoIndex > 0) {
-      const prevVideo = trendingList[currentVideoIndex - 1];
+    if (videoList && currentVideoIndex > 0) {
+      const prevVideo = videoList[currentVideoIndex - 1];
       if (prevVideo?.id) {
         setSelectedVideo(prevVideo as VideoData);
         setCurrentVideoIndex((prev) => prev - 1);
       }
     }
-  }, [currentVideoIndex, trendingList]);
+  }, [currentVideoIndex, videoList]);
 
-  const handleVideoSelect = useCallback((video: VideoData) => {
-    if (video.id && trendingList) {
-      setSelectedVideo(video);
-      const newIndex = trendingList.findIndex((v) => v.id === video.id);
-      setCurrentVideoIndex(newIndex);
-      
-  
-      playVideo(video, trendingList, newIndex);
-    }
-  }, [trendingList, playVideo]);
+  const handleVideoSelect = useCallback(
+    (video: VideoData) => {
+      if (video.id && videoList) {
+        setSelectedVideo(video);
+        const newIndex = videoList.findIndex((v) => v.id === video.id);
+        setCurrentVideoIndex(newIndex);
+      }
+    },
+    [videoList]
+  );
 
-  if (trendingList && trendingList.length === 0) {
+  if (videoList && videoList.length === 0) {
     return (
       <Container className="py-8 h-40 flex items-center justify-center">
         <Alert severity="info">
-          <p className="text-4xl">
-            No trending videos available at the moment.
-          </p>
+          <p className="text-4xl">No videos available at the moment.</p>
         </Alert>
       </Container>
     );
@@ -121,14 +109,13 @@ const VideoPlayer = () => {
         <div className="lg:col-span-2 p-4 min-h-full">
           <div className="bg-white rounded-xl shadow-lg border border-gray-800 overflow-hidden w-full">
             <Player
-              videoId={selectedVideo.id}
-              title={selectedVideo.title}
+              videoId={selectedVideo?.id || ""}
+              title={selectedVideo?.title || ""}
               onNextVideo={handleNextVideo}
               onPreviousVideo={handlePreviousVideo}
-              hasNext={
-                trendingList && currentVideoIndex < trendingList.length - 1
-              }
+              hasNext={videoList && currentVideoIndex < videoList.length - 1}
               hasPrevious={currentVideoIndex > 0}
+              controls
             />
           </div>
         </div>
@@ -136,11 +123,10 @@ const VideoPlayer = () => {
         <div className="lg:col-span-1 p-4">
           <div className="rounded-xl shadow-lg overflow-hidden bg-gray-950 text-white">
             <h2 className="text-xl font-semibold p-4 border-b text-red-200 items-center flex justify-center">
-              <span className="text-red-700">U</span>-Tube{" "}
-              <span className="text-zinc-600 font-semibold">Music</span>
+              <span className="text-red-700">U</span>-Tube Video Player
             </h2>
             <div className="overflow-y-auto max-h-[calc(100vh-100px)]">
-              {pendingTrendingList
+              {pendingVideoList
                 ? Array(4)
                     .fill(0)
                     .map((_, index) => (
@@ -166,14 +152,14 @@ const VideoPlayer = () => {
                         </div>
                       </div>
                     ))
-                : trendingList
-                ? trendingList.map((video) => (
+                : videoList
+                ? videoList.map((video) => (
                     <div
                       key={video.id}
                       className={`flex p-3 cursor-pointer hover:bg-gray-800 transition-all duration-500 ${
-                        selectedVideo.id === video.id ? "bg-gray-800" : ""
+                        selectedVideo?.id === video.id ? "bg-gray-800" : ""
                       }`}
-                      onClick={() => handleVideoSelect(video)}
+                      onClick={() => handleVideoSelect(video as VideoData)}
                     >
                       <div className="w-32 h-20 bg-gray-300 flex-shrink-0 relative rounded overflow-hidden">
                         <img

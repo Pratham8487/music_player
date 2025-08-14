@@ -9,6 +9,7 @@ interface VideoPlayerProps {
   onPreviousVideo?: () => void;
   hasNext?: boolean;
   hasPrevious?: boolean;
+  controls?: boolean;
 }
 
 function Player({
@@ -16,6 +17,7 @@ function Player({
   onNextVideo,
 
   hasNext,
+  controls,
 }: VideoPlayerProps) {
   const { setPlayer, setIsPlaying, setCurrentTime, setDuration } =
     useGlobalPlayer();
@@ -25,7 +27,7 @@ function Player({
     width: "100%",
     playerVars: {
       autoplay: 0,
-      controls: 0,
+      controls: controls ? 1 : 0,
       modestbranding: 0,
       rel: 0,
     },
@@ -71,15 +73,6 @@ function Player({
           onStateChange={onStateChange}
           className="w-full h-full object-cover rounded-2xl shadow-xl"
         />
-      </div>
-
-      <div className="px-4 py-2 bg-gray-800 rounded-b-xl">
-        <h3 className="text-white text-lg font-semibold line-clamp-2">
-          {videoId && `Playing: ${videoId}`}
-        </h3>
-        <p className="text-gray-400 text-sm mt-1">
-          Use the bottom player for full control
-        </p>
       </div>
     </div>
   );
